@@ -1,24 +1,23 @@
-using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
+
+using Microsoft.Extensions.Logging;
 
 using Th11s.ACMEServer.Model;
 using Th11s.ACMEServer.Model.Configuration;
 using Th11s.ACMEServer.Model.Primitives;
 using Th11s.ACMEServer.Services;
+
 using Windows.Win32;
 using Windows.Win32.Security.Cryptography.Certificates;
+
 using PublicKeyInfo = Th11s.ACMEServer.Model.PublicKeyInfo;
 
 namespace Th11s.ACMEServer.CertProvider.ADCS;
 
 public sealed class CertificateIssuer : ICertificateIssuer
 {
-    private const int CR_OUT_BASE64 = 0x1;
-    private const int CR_OUT_CHAIN = 0x100;
-
     private readonly IProfileProvider _profileProvider;
     private readonly IPublicKeyAnalyzer _publicKeyAnalyzer;
     private readonly ILogger<CertificateIssuer> _logger;
@@ -53,7 +52,7 @@ public sealed class CertificateIssuer : ICertificateIssuer
         var publicKeyInfo = await _publicKeyAnalyzer.AnalyzePublicKeyAsync(csr, cancellationToken)
             ?? new(null, null);
 
-        var caConfig = await SelectCAConfig(publicKeyInfo, profileConfiguration.GetCertificateServices(), cancellationToken);
+        var caConfig = SelectCAConfig(publicKeyInfo, profileConfiguration.GetCertificateServices());
         if (caConfig is null)
         {
             return new(AcmeErrors.ServerInternal("No suitable certificate template found. Contact Administrator."));
@@ -73,9 +72,9 @@ public sealed class CertificateIssuer : ICertificateIssuer
 
             certRequest.Submit((int)CERT_IMPORT_FLAGS.CR_IN_BASE64, csrHandle, attributesHandle, configHandle, out var submitResponseCode);
 
-            if (submitResponseCode == 3)
+            if (submitResponseCode == (int)CR_DISP.CR_DISP_ISSUED)
             {
-                certRequest.GetCertificate(CR_OUT_BASE64 | CR_OUT_CHAIN, out var responseHandle);
+                certRequest.GetCertificate((int)CERT_REQUEST_OUT_TYPE.CR_OUT_BASE64 | (int)PInvoke.CR_OUT_CHAIN, out var responseHandle);
                 var issuerResponse = Marshal.PtrToStringBSTR(responseHandle.DangerousGetHandle());
                 var issuerResponseBytes = Convert.FromBase64String(issuerResponse);
 
@@ -95,7 +94,7 @@ public sealed class CertificateIssuer : ICertificateIssuer
             else
             {
                 _logger.FailedIssuingCertificate(caConfig.CAServer, caConfig.TemplateName);
-                _logger.CertificateIssuanceResponseCode(submitResponseCode);
+                _logger.CertificateIssuanceResponseCode(submitResponseCode, GetExplanationForResponseCode(submitResponseCode));
 
                 return new(AcmeErrors.ServerInternal("Certificate Issuance failed. Contact Administrator."));
             }
@@ -107,6 +106,18 @@ public sealed class CertificateIssuer : ICertificateIssuer
             return new(AcmeErrors.ServerInternal("Certificate Issuance failed. Contact Administrator"));
         }
     }
+
+
+    private static string GetExplanationForResponseCode(int submitResponseCode) 
+        => submitResponseCode switch
+        {
+            (int)CR_DISP.CR_DISP_DENIED => "The request has been denied by the CA. Check the CA logs for more details.",
+            (int)CR_DISP.CR_DISP_ERROR => "The request was not processed due to an error. Check the CA logs for more details.",
+            (int)CR_DISP.CR_DISP_INCOMPLETE => "The request did not complete. Check the CA logs for more details.",
+            (int)CR_DISP.CR_DISP_ISSUED_OUT_OF_BAND => "The request was issued out-of-band by the CA.",
+            (int)CR_DISP.CR_DISP_UNDER_SUBMISSION => "The request was withhold by the CA to be accepted by an administrator. Generally this means the template has not been configured for auto-enrollment.",
+            _ => "Unknown response code."
+        };
 
 
     public Task RevokeCertificateAsync(ProfileName profile, X509Certificate2 certificate, Dictionary<string, string> issuanceMetadata, int? reason, CancellationToken cancellationToken)
@@ -152,11 +163,11 @@ public sealed class CertificateIssuer : ICertificateIssuer
     }
 
 
-    private async Task<CAConfig?> SelectCAConfig(PublicKeyInfo publicKeyInfo, ADCSOptions[] adcsOptions, CancellationToken ct)
+    private CAConfig? SelectCAConfig(PublicKeyInfo publicKeyInfo, ADCSOptions[] adcsOptions)
     {
         // Build a simple list of all combinations of public key algorithm and key size specified in the ADCS options, so we can easily look up the correct template based on the public key info in the CSR.
         var expandedADCSOptions = new List<(string? KeyAlgorithm, int? KeySize, CAConfig CAConfig)>();
-        foreach(var option in adcsOptions)
+        foreach (var option in adcsOptions)
         {
             foreach (var keyAlgorithm in option.PublicKeyAlgorithms)
             {

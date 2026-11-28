@@ -413,8 +413,8 @@ public static partial class LogMessages
     [LoggerMessage(
         EventId = 2004,
         Level = LogLevel.Error,
-        Message = "Certificate could not be issued. ResponseCode: {SubmitResponseCode}.")]
-    public static partial void CertificateIssuanceResponseCode(this ILogger logger, int submitResponseCode);
+        Message = "Certificate could not be issued. ResponseCode: {SubmitResponseCode}.\r\n{Explanation}")]
+    public static partial void CertificateIssuanceResponseCode(this ILogger logger, int submitResponseCode, string explanation);
 
     [LoggerMessage(
         EventId = 2005,

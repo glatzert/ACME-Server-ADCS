@@ -1,4 +1,8 @@
-CCertAdmin
-ICertAdmin
-CCertRequest
-ICertRequest
+Windows.Win32.Security.Cryptography.Certificates.CCertAdmin
+Windows.Win32.Security.Cryptography.Certificates.ICertAdmin
+Windows.Win32.Security.Cryptography.Certificates.CCertRequest
+Windows.Win32.Security.Cryptography.Certificates.ICertRequest
+Windows.Win32.Security.Cryptography.Certificates.ICertRequest
+Windows.Win32.Security.Cryptography.Certificates.CERT_REQUEST_OUT_TYPE
+Windows.Win32.Security.Cryptography.Certificates.CR_DISP
+Windows.Win32.Security.Cryptography.Certificates.CR_OUT_*
