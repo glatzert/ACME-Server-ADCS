@@ -23,7 +23,7 @@ $acl | Set-Acl $acmeWorkingDir
 ## Manual configuration
 
 Create `C:\inetpub\acme\appsettings.Production.json` in the editor of your choice.
-Use the 'sample' file `appsettings-sample.json` as a template for your configuration file.
+Use the 'sample' file `appsettings-sample.json` as a template for your configuration file, or start with `appsettings-minimal-sample.json` for required and recommended settings.
 Make sure you configured at least one profile in the configuration file, which defines the `CAServer` and `TemplateName` to be used for issuing certificates.
 
 Use `certutil` to get necessary information about your CA (or ask your CA-Admin):
