@@ -21,7 +21,9 @@ Sollte die Software Dritten zugänglich gemacht werden, benötigt der Dritte ebe
 ### Lizenzgebühren
 
 Die Lizenzgebühr beträgt einmalig **1.500 EUR zzgl. gesetzlicher Mehrwertsteuer** pro Unternehmen bzw. Organisation. Die Lizenz ist zeitlich unbegrenzt gültig.  
-Weitere Einzelheiten finden Sie in der [Lizenzvereinbarung für Unternehmen](./Lizenzvereinbarung.pdf) oder der [Lizenzvereinbarung für Behörden](./Lizenzvereinbarung_Behörden.pdf).
+
+Weitere Einzelheiten finden Sie in der [Lizenzvereinbarung für Unternehmen](./Lizenzvereinbarung.pdf) oder der [Lizenzvereinbarung für Behörden](./Lizenzvereinbarung_Behörden.pdf).  
+
 Gemeinwohlorientierte Organisationen, beispielsweise gemeinnützige Vereine und Stiftungen, können auf Anfrage eine Lizenz als Sachspende erhalten.  
 
 [Bei Fragen senden Sie sichmit bitte eine E-Mail (thomas@th11s.de)](mailto:thomas@th11s.de)
