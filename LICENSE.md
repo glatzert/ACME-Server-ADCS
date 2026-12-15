@@ -29,13 +29,15 @@ Gemeinwohlorientierte Organisationen, beispielsweise gemeinnützige Vereine und 
 
 #### Ausnahmen von der Lizenzgebühr
 
-Die Nutzung der Software ist kostenfrei, solange sie in einen der folgende Fälle einzuordnen sind:
+Die Nutzung der Software ist von der Lizenzgebühr befreit, solange mindestens eine der folgenden Voraussetzungen erfüllt ist:
 
 1. **Privatpersonen:** Sie nutzen die Software ausschließlich für private Zwecke und ohne Gewinnerzielungsabsicht.
 2. **Bildungseinrichtungen:** Sie sind ein öffentlicher oder privater Bildungsanbieter, dessen reguläre jährliche Studien- oder Ausbildungsgebühren im Allgemeinen weniger als 2.000 EUR pro Person betragen. Dies umfasst beispielsweise viele öffentliche Universitäten in Europa.
 3. **Kleine Unternehmen und Organisationen:** Sie gehören zu einer Organisation oder Unternehmensgruppe, die beide folgenden Voraussetzungen erfüllt:
    - Sie beschäftigt im Jahresdurchschnitt weniger als **50 Vollzeitäquivalente (FTE)**.
    - Ihr jährlicher Gesamtumsatz beträgt weniger als **10 Millionen EUR**. Erzielt die Organisation keinen Umsatz, gilt stattdessen ein jährliches Haushalts- oder Budgetvolumen von weniger als 10 Millionen EUR.
+
+Entfallen die Voraussetzungen für die Gebührenbefreiung, ist für die weitere produktive Nutzung eine kostenpflichtige Lizenz erforderlich.  
 
 Die Regelung für kleine Organisationen gilt unabhängig von deren Rechtsform oder Trägerschaft. Sie umfasst ausdrücklich auch Behörden, öffentliche Einrichtungen und Unternehmen in öffentlicher Hand.
 
