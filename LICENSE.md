@@ -25,7 +25,7 @@ Weitere Einzelheiten finden Sie in der [Lizenzvereinbarung für Unternehmen](./L
 
 Gemeinwohlorientierte Organisationen, beispielsweise gemeinnützige Vereine und Stiftungen, können auf Anfrage eine Lizenz als Sachspende erhalten.  
 
-[Bei Fragen senden Sie sichmit bitte eine E-Mail (thomas@th11s.de)](mailto:thomas@th11s.de)
+[Bei Fragen senden Sie sich bitte per E-Mail an thomas@th11s.de](mailto:thomas@th11s.de)
 
 #### Ausnahmen von der Lizenzgebühr
 
