@@ -15,8 +15,7 @@ dass Sie die in dieser Vereinbarung festgelegten Bedingungen und Einschränkunge
 
 Sie dürfen die Software nicht verkaufen, verleihen, vermieten oder an Dritte lizensieren, es sei denn, Sie haben die ausdrückliche schriftliche Genehmigung 
 des Lizenzgebers hierzu erhalten. Die Software darf durch den Lizenznehmer modifiziert werden, ein Weiterverkauf oder Sublizensierung ist aber auch dann ausgeschlossen.
-Die Software dient nur zum Einsatz in der eigenen Infrastruktur für Systeme des Lizenznehmers.
-Sollte die Software Dritten zugänglich gemacht werden, benötigt der Dritte ebenfalls eine gültige Lizenz.
+Die Software darf ausschließlich für eigene Zwecke des Lizenznehmers eingesetzt werden. Der Betrieb durch beauftragte Dienstleister ist zulässig, sofern die Software ausschließlich für Systeme des Lizenznehmers verwendet wird. Eine Nutzung für eigenständige Zwecke Dritter erfordert eine gesonderte Lizenz.
 
 ### Lizenzgebühren
 
@@ -30,7 +29,7 @@ Gemeinwohlorientierte Organisationen, beispielsweise gemeinnützige Vereine und 
 
 #### Ausnahmen von der Lizenzgebühr
 
-Die Nutzung der Software ist in folgenden Fällen kostenfrei:
+Die Nutzung der Software ist kostenfrei, solange sie in einen der folgende Fälle einzuordnen sind:
 
 1. **Privatpersonen:** Sie nutzen die Software ausschließlich für private Zwecke und ohne Gewinnerzielungsabsicht.
 2. **Bildungseinrichtungen:** Sie sind ein öffentlicher oder privater Bildungsanbieter, dessen reguläre jährliche Studien- oder Ausbildungsgebühren im Allgemeinen weniger als 2.000 EUR pro Person betragen. Dies umfasst beispielsweise viele öffentliche Universitäten in Europa.
@@ -67,8 +66,6 @@ Diese Vereinbarung stellt die gesamte Vereinbarung zwischen Ihnen und dem Lizenz
 gleichzeitigen Verständigungen und Vereinbarungen, sei es mündlich oder schriftlich.
 Im Falle eines Streitsfalles ausschließlich deutsche Gerichte zuständig.
 Sollte eine Bestimmung dieser Vereinbarung unwirksam sein oder werden, bleiben die übrigen Bestimmungen davon unberührt.
-
-Sollte diese Lizenzvereinbarung offene Fragen oder Formulierungen enthalten, sind diese zu Gunsten des Lizenzgebers auszulegen.
 
 ## Verwertungsrecht
 
