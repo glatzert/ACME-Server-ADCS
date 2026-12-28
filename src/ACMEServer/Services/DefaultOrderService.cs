@@ -176,12 +176,11 @@ public class DefaultOrderService(
         // Some clients 'poll' on the challenge endpoint, so we'll return the current objects if it's not pending.
         if (challenge.Status != ChallengeStatus.Pending)
         {
-            if (challenge is DnsPersistChallenge dnsPersistChallenge)
+            if (challengePayload is Payloads.DnsPersist01ChallengePayload dnsPersistPayload and { AncestorDomain: not null } && challenge is DnsPersistChallenge dnsPersistChallenge)
             {
                 // If the clients tries to change the ancestorDomain, we'll throw an malformed request error, since the ancestorDomain is immutable once the challenge has been created.
-                if dnsPersistChallenge.AncestorDomain != acmeRequest.Payload?.AncestorDomain)
+                if (dnsPersistChallenge.AncestorDomain != dnsPersistPayload.AncestorDomain)
                 {
-                    _logger.DnsPersistChallengeAncestorDomainMismatch(challengeId, orderId);
                     throw new MalformedRequestException("The ancestorDomain cannot be changed once the challenge has been created.");
                 }
             }
@@ -326,7 +325,14 @@ public class DefaultOrderService(
     {
         if (challenge is DnsPersistChallenge dnsPersistChallenge)
         {
-            return JsonSerializer.Deserialize<Payloads.DnsPersist01ChallengePayload>(acmeRequest.Payload ?? string.Empty);
+            try
+            {
+                return JsonSerializer.Deserialize<Payloads.DnsPersist01ChallengePayload>(acmeRequest.Payload ?? string.Empty);
+            }
+            catch
+            {
+                throw AcmeErrors.MalformedRequest("Invalid payload for dns-persist-01 challenge").AsException();
+            }
         }
 
         return null;
