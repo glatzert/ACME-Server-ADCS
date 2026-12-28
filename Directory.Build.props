@@ -1,0 +1,14 @@
+<Project>
+	<PropertyGroup>
+		<TargetFrameworks>net10.0-windows</TargetFrameworks>
+		
+		<ImplicitUsings>true</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		
+		<LangVersion>Latest</LangVersion>
+
+		<NetPackageVersion>10.0.16</NetPackageVersion>
+		<MSExtensionsVersion>11.0.1</MSExtensionsVersion>
+		<MSIdentityModelVersion>8.26.0</MSIdentityModelVersion>
+	</PropertyGroup>
+</Project>
