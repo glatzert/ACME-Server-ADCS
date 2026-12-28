@@ -74,14 +74,9 @@ public class DnsPersist01ChallengeValidator(
 
 
         var dnsPersistRecords = await QueryAuthorizationDomain($"{AuthorizationDomainNameLabel}.{dnsIdentifierValue}", cancellationToken);
-        if (dnsPersistRecords.Count > 0)
-        {
-            _logger.DnsPersist01ChallengeCandidates(string.Join("; ", dnsPersistRecords));
-        }
+        var expectedAccountDigests = GetAccountDigests(account, dnsIdentifierValue);
 
-        var accountUris = GetHashedAccountUris(account, dnsIdentifierValue);
-
-        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, needsWildcardPolicy, accountUris);
+        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, needsWildcardPolicy, expectedAccountDigests);
     }
 
     private async Task<ChallengeValidationResult> ValidateIPIdentifierChallenge(Challenge challenge, Account account, DnsPersistChallenge dnsPersistChallenge, CancellationToken cancellationToken)
@@ -99,13 +94,13 @@ public class DnsPersist01ChallengeValidator(
         var arpaName = ipAddress.GetArpaName();
 
         var dnsPersistRecords = await QueryAuthorizationDomain($"{IPAuthorizationDomainNameLabel}.{arpaName}", cancellationToken);
-        var accountUris = GetHashedAccountUris(account, arpaName);
+        var expectedAccountDigests = GetAccountDigests(account, arpaName);
 
-        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, false, accountUris);
+        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, false, expectedAccountDigests);
     }
 
 
-    private ChallengeValidationResult ValidateDnsPersistRecords(List<DnsPersist01Record> dnsPersistRecords, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] accountUris)
+    private ChallengeValidationResult ValidateDnsPersistRecords(List<DnsPersist01Record> dnsPersistRecords, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] expectedAccountDigests)
     {
         if (dnsPersistRecords.Count > 0)
         {
@@ -114,7 +109,7 @@ public class DnsPersist01ChallengeValidator(
 
         foreach (var record in dnsPersistRecords)
         {
-            if (ValidateDnsPersistRecord(record, challenge, needsWildcardPolicy, accountUris))
+            if (ValidateDnsPersistRecord(record, challenge, needsWildcardPolicy, expectedAccountDigests))
             {
                 _logger.DnsPersist01ChallengeCandidateValidated(record.ToString());
                 return ChallengeValidationResult.Valid();
@@ -130,7 +125,7 @@ public class DnsPersist01ChallengeValidator(
         );
     }
 
-    private bool ValidateDnsPersistRecord(DnsPersist01Record candidate, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] accountUris)
+    private bool ValidateDnsPersistRecord(DnsPersist01Record candidate, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] expectedAccountDigests)
     {
         // The record was expired
         if (candidate.ValidUntil.HasValue && candidate.ValidUntil.Value < _timeProvider.GetUtcNow())
@@ -154,10 +149,10 @@ public class DnsPersist01ChallengeValidator(
         }
 
 
-        // The account uri did not match the requirements, e.g. a hash 
-        if (!accountUris.Contains(candidate.AccountUri))
+        // The account digest did not match the requirements, e.g. a hash 
+        if (!expectedAccountDigests.Contains(candidate.AccountDigest))
         {
-            _logger.DnsPersist01ChallengeCandidateRemoved(candidate.ToString(), "accountUri mismatch");
+            _logger.DnsPersist01ChallengeCandidateRemoved(candidate.ToString(), "accountDigest mismatch");
             return false;
         }
 
@@ -165,15 +160,15 @@ public class DnsPersist01ChallengeValidator(
         return true;
     }
 
-    private string[] GetHashedAccountUris(Account account, string dnsIdentifierValue)
+    private string[] GetAccountDigests(Account account, string dnsIdentifierValue)
     {
         return [
-            GetAccountUriHash(account, dnsIdentifierValue),
-            GetAccountUriHash(account, "*")
+            GetAccountDigest(account, dnsIdentifierValue),
+            GetAccountDigest(account, "*")
         ];
     }
 
-    private string GetAccountUriHash(Account account, string domainName)
+    private string GetAccountDigest(Account account, string domainName)
     {
         // https://datatracker.ietf.org/doc/html/draft-ietf-acme-dns-persist-02#section-4.1
         byte[] data = [
@@ -183,7 +178,7 @@ public class DnsPersist01ChallengeValidator(
             .. Encoding.ASCII.GetBytes(_linkGenerator.GetAccount(account.AccountId))
         ];
 
-        return Base64UrlEncoder.Encode(SHA256.HashData(data));
+        return $"sha-256/{Base64UrlEncoder.Encode(SHA256.HashData(data))}";
     }
 
 
@@ -224,7 +219,7 @@ public class DnsPersist01ChallengeValidator(
 
     internal bool TryParseRecord(string domainName, string record, [NotNullWhen(true)] out DnsPersist01Record? result)
     {
-        const string AccountParameter = "accountUri";
+        const string AccountParameter = "accountDigest";
         const string PolicyParameter = "policy";
         const string PersistUntilParameter = "persistUntil";
 
@@ -246,7 +241,7 @@ public class DnsPersist01ChallengeValidator(
 
         if (parameters[AccountParameter].Count() != 1)
         {
-            _logger.DnsPersist01ChallengeResponseParseFailedAccountUri(record);
+            _logger.DnsPersist01ChallengeResponseParseFailedAccountDigest(record);
             return false;
         }
 
@@ -256,7 +251,7 @@ public class DnsPersist01ChallengeValidator(
             return false;
         }
 
-        var accountUri = parameters[AccountParameter].First();
+        var accountDigest = parameters[AccountParameter].First();
         var persistUntilUnixEpochString = parameters[PersistUntilParameter].FirstOrDefault();
         var policies = parameters[PolicyParameter].ToArray();
 
@@ -277,7 +272,7 @@ public class DnsPersist01ChallengeValidator(
         {
             DomainName = domainName.TrimEnd('.'),
             Issuer = issuer,
-            AccountUri = accountUri,
+            AccountDigest = accountDigest,
             Policies = policies,
             ValidUntil = persistUntil
         };
@@ -285,7 +280,7 @@ public class DnsPersist01ChallengeValidator(
         _logger.DnsPersist01ChallengeResponseParsed(
             record, 
             result.Issuer, 
-            result.AccountUri, 
+            result.AccountDigest, 
             result.ValidUntil?.ToString("O"), 
             string.Join(", ", result.Policies));
 
@@ -297,7 +292,7 @@ internal class DnsPersist01Record
 {
     public required string DomainName { get; set; }
     public required string Issuer { get; set; }
-    public required string AccountUri { get; set; }
+    public required string AccountDigest { get; set; }
     public string[] Policies { get; set; } = [];
 
     public DateTimeOffset? ValidUntil { get; set; }
@@ -312,8 +307,8 @@ internal class DnsPersist01Record
         builder.Append(DomainName)
             .Append("[TXT]: ")
             .Append(Issuer)
-            .Append("; accountUri=")
-            .Append(AccountUri);
+            .Append("; accountdigest=")
+            .Append(AccountDigest);
 
         if (ValidUntil.HasValue)
         {

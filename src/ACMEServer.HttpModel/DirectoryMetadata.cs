@@ -23,12 +23,6 @@ public class DirectoryMetadata
     /// https://datatracker.ietf.org/doc/draft-ietf-acme-dns-persist/ (Section 3.2)
     /// </summary>
     public string[]? IssuerDomainNames { get; set; }
-
-    /// <summary>
-    /// Support for dns-persist-01 pre-provisioning
-    /// (guessed, since it's not explicitly defined in the draft)
-    /// </summary>
-    public string? AccountHashPrefix { get; set; }
 }
 
 

@@ -328,8 +328,8 @@ public static partial class LogMessages
     [LoggerMessage(
         EventId = 1204,
         Level = LogLevel.Warning,
-        Message = "TXT record {record} could not be parsed: multiple or no accountUri parameters detected.")]
-    public static partial void DnsPersist01ChallengeResponseParseFailedAccountUri(this ILogger logger, string record);
+        Message = "TXT record {record} could not be parsed: multiple or no accountDigest parameters detected.")]
+    public static partial void DnsPersist01ChallengeResponseParseFailedAccountDigest(this ILogger logger, string record);
     
     [LoggerMessage(
         EventId = 1205,
@@ -346,8 +346,8 @@ public static partial class LogMessages
     [LoggerMessage(
         EventId = 1206,
         Level = LogLevel.Information,
-        Message = "TXT record {record} has been parsed successfully. Issuer: {Issuer}, AccountUri: {AccountUri}, Policies: {Policies}, ValidUnitl: {ValidUntil}")]
-    public static partial void DnsPersist01ChallengeResponseParsed(this ILogger logger, string record, string issuer, string accountUri, string policies, string? validUntil);
+        Message = "TXT record {record} has been parsed successfully. Issuer: {Issuer}, AccountDigest: {AccountDigest}, Policies: {Policies}, ValidUnitl: {ValidUntil}")]
+    public static partial void DnsPersist01ChallengeResponseParsed(this ILogger logger, string record, string issuer, string accountDigest, string policies, string? validUntil);
 
 
     [LoggerMessage(

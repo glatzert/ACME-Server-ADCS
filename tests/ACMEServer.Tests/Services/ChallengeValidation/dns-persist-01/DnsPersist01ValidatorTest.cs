@@ -69,7 +69,7 @@ public class DnsPersist01ValidatorTest
     }
 
     // Data: TXT record contents mapped by record name, expected validity
-    // TXT record should look like: <acme-caa-identity>;accountUri=<account-uri>;persistUntil=<unix-epoch-seconds>;policy=<policy1>...
+    // TXT record should look like: <acme-caa-identity>;accountDigest=<account-digest>;persistUntil=<unix-epoch-seconds>;policy=<policy1>...
     public static TheoryData<Dictionary<string, string[]>, bool> DnsTxtRecordContentsData()
         => new()
         {
@@ -78,7 +78,7 @@ public class DnsPersist01ValidatorTest
                 {
                     ["example.th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
                     ]
                 },
                 true
@@ -89,8 +89,8 @@ public class DnsPersist01ValidatorTest
                 {
                     ["example.th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
-                        $"invalid.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy"
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
+                        $"invalid.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy"
                     ]
                 },
                 true
@@ -101,7 +101,7 @@ public class DnsPersist01ValidatorTest
                 {
                     ["th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=wildcard",
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=wildcard",
                     ]
                 },
                 true
@@ -113,7 +113,7 @@ public class DnsPersist01ValidatorTest
                 {
                     ["invalid.th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
                     ]
                 },
                 false
@@ -125,19 +125,19 @@ public class DnsPersist01ValidatorTest
                 {
                     ["example.th11s.de"] =
                     [
-                        $"invalid.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
+                        $"invalid.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
                     ]
                 },
                 false
             },
 
-            // invalid account uri
+            // invalid account digest
             {
                 new Dictionary<string, string[]>()
                 {
                     ["example.th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()}/invalid;persistUntil=4105421562;policy=some-policy",
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()}/invalid;persistUntil=4105421562;policy=some-policy",
                     ]
                 },
                 false
@@ -149,7 +149,7 @@ public class DnsPersist01ValidatorTest
                 {
                     ["example.th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=0;policy=some-policy",
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=0;policy=some-policy",
                     ]
                 },
                 false
@@ -161,7 +161,7 @@ public class DnsPersist01ValidatorTest
                 {
                     ["th11s.de"] =
                     [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
+                        $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
                     ]
                 },
                 false
@@ -173,14 +173,14 @@ public class DnsPersist01ValidatorTest
                 {
                     ["example.th11s.de"] =
                     [
-                        $"  AcMe.Th11s.De  ;  aCcOuNtUrI = {CalculateAccountUri()}  ;  persist = 4105421562  ;  policy = some-policy  ",
+                        $"  AcMe.Th11s.De  ;  aCcOuNtDigEST = {CalculateAccountDigest()}  ;  persistUNTIL = 4105421562  ;  policy = some-policy  ",
                     ]
                 },
                 true
             },
         };
 
-    private static string CalculateAccountUri()
+    private static string CalculateAccountDigest()
     {
         var domainName = "example.th11s.de";
 
@@ -192,6 +192,6 @@ public class DnsPersist01ValidatorTest
             .. Encoding.ASCII.GetBytes(new FakeLinkGenerator().GetAccount(_account.AccountId))
         ];
 
-        return Base64UrlEncoder.Encode(SHA256.HashData(data));
+        return $"sha-256/{Base64UrlEncoder.Encode(SHA256.HashData(data))}";
     }
 }
