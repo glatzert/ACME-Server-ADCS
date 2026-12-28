@@ -4,6 +4,7 @@ public class AcmeBaseException(string message)
     : Exception(message)
 { }
 
+[Obsolete("This exception is deprecated and will be removed in a future version. Stick to AcmeErrors and AsException().")]
 public abstract class AcmeException(string message) 
     : AcmeBaseException(message)
 {
