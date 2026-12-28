@@ -190,6 +190,7 @@ internal static class Utf8WriterExtensions
                             writer.WriteStringValue(domainName);
                         }
                     );
+                    writer.WriteStringOrNull(nameof(DnsPersistChallenge.AncestorDomain), dnsPersistChallenge.AncestorDomain);
                 }
             }
             writer.WriteEndObject();

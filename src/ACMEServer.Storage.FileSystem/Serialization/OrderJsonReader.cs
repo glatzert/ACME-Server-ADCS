@@ -1153,6 +1153,7 @@ internal static class OrderJsonReader
             ChallengeStatus? status = null;
             string? type = null;
             List<string>? issuerDomainNames = null;
+            string? ancestorDomain = null;
             DateTimeOffset? validated = null;
             AcmeError? error = null;
 
@@ -1203,6 +1204,11 @@ internal static class OrderJsonReader
                         issuerDomainNames = reader.GetStringList();
                         break;
 
+                    case nameof(DnsPersistChallenge.AncestorDomain):
+                        reader.Read();
+                        ancestorDomain = reader.GetString();
+                        break;
+
                     case nameof(Challenge.Validated):
                         reader.Read();
                         validated = reader.GetOptionalDateTimeOffset();
@@ -1222,6 +1228,7 @@ internal static class OrderJsonReader
                     status ?? throw new JsonException($"Missing required property: {nameof(Challenge.Status)}"),
                     type ?? throw new JsonException($"Missing required property: {nameof(Challenge.Type)}"),
                     issuerDomainNames?.ToArray() ?? throw new JsonException($"Missing required property: {nameof(DnsPersistChallenge.IssuerDomainNames)}"),
+                    ancestorDomain,
                     validated,
                     error
                 );
