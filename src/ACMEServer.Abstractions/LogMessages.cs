@@ -327,13 +327,13 @@ public static partial class LogMessages
 
     [LoggerMessage(
         EventId = 1204,
-        Level = LogLevel.Debug,
+        Level = LogLevel.Warning,
         Message = "TXT record {record} could not be parsed: multiple or no accountUri parameters detected.")]
     public static partial void DnsPersist01ChallengeResponseParseFailedAccountUri(this ILogger logger, string record);
     
     [LoggerMessage(
-        EventId = 1204,
-        Level = LogLevel.Debug,
+        EventId = 1205,
+        Level = LogLevel.Warning,
         Message = "TXT record {record} could not be parsed: multiple persistUntil parameters detected.")]
     public static partial void DnsPersist01ChallengeResponseParseFailedPersistUntil(this ILogger logger, string record);
 
@@ -367,6 +367,18 @@ public static partial class LogMessages
         Level = LogLevel.Debug,
         Message = "Removed candidate {Candidate} due to {Reason}")]
     public static partial void DnsPersist01ChallengeCandidateRemoved(this ILogger logger, string candidate, string reason);
+
+    [LoggerMessage(
+        EventId = 1210,
+        Level = LogLevel.Warning,
+        Message = "Ancestor domain mismatch for '{Identifier}' and '{AncestorDomain}'")]
+    public static partial void DnsPersist01ChallengeAncestorDomainMismatch(this ILogger logger, string identifier, string ancestorDomain);
+
+    [LoggerMessage(
+        EventId = 1239,
+        Level = LogLevel.Information,
+        Message = "Validated candidate {Candidate}")]
+    public static partial void DnsPersist01ChallengeCandidateValidated(this ILogger logger, string candidate);
     #endregion
 
     #region DefaultRenewalInfoService (1240-1269)
