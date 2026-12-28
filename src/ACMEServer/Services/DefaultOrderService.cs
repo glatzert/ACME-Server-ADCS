@@ -168,23 +168,15 @@ public class DefaultOrderService(
         var authZ = order.GetAuthorization(authId);
         var challenge = authZ?.GetChallenge(challengeId);
 
-        var challengePayload = GetChallengePayload(challenge, acmeRequest);
-
         if (authZ == null || challenge == null)
             throw new NotFoundException();
+
+        var challengePayload = GetChallengePayload(challenge, acmeRequest);
+        ValidateChallengePayload(challenge, challengePayload);
 
         // Some clients 'poll' on the challenge endpoint, so we'll return the current objects if it's not pending.
         if (challenge.Status != ChallengeStatus.Pending)
         {
-            if (challengePayload is Payloads.DnsPersist01ChallengePayload dnsPersistPayload and { AncestorDomain: not null } && challenge is DnsPersistChallenge dnsPersistChallenge)
-            {
-                // If the clients tries to change the ancestorDomain, we'll throw an malformed request error, since the ancestorDomain is immutable once the challenge has been created.
-                if (dnsPersistChallenge.AncestorDomain != dnsPersistPayload.AncestorDomain)
-                {
-                    throw new MalformedRequestException("The ancestorDomain cannot be changed once the challenge has been created.");
-                }
-            }
-
             return challenge;
         }
 
@@ -204,11 +196,7 @@ public class DefaultOrderService(
         challenge.SetStatus(ChallengeStatus.Processing);
         authZ.SelectChallenge(challenge);
 
-        // Some challenges like device-attest-01 have a payload, that we'll store
-        if (challenge is DeviceAttestChallenge deviceAttestChallenge)
-        {
-            deviceAttestChallenge.Payload = acmeRequest.Payload;
-        }
+        HandlePayload(challenge, challengePayload);
 
         _logger.ProcessingChallenge(challengeId, orderId);
         await _orderStore.SaveOrderAsync(order, cancellationToken);
@@ -321,7 +309,7 @@ public class DefaultOrderService(
     }
 
 
-    private Payloads.ChallengePayload? GetChallengePayload(Challenge? challenge, AcmeJwsToken acmeRequest)
+    private static Payloads.ChallengePayload? GetChallengePayload(Challenge? challenge, AcmeJwsToken acmeRequest)
     {
         if (challenge is DnsPersistChallenge dnsPersistChallenge)
         {
@@ -335,6 +323,45 @@ public class DefaultOrderService(
             }
         }
 
+        if (challenge is DeviceAttestChallenge deviceAttestChallenge)
+        {
+            return new Payloads.DeviceAttest01ChallengePayload()
+            {
+                Payload = acmeRequest.Payload
+            };
+        }
+
         return null;
+    }
+
+    private static void HandlePayload(Challenge challenge, Payloads.ChallengePayload? challengePayload)
+    {
+        // Some challenges like device-attest-01 have a payload, that we'll store
+        if (challenge is DeviceAttestChallenge deviceAttestChallenge && challengePayload is Payloads.DeviceAttest01ChallengePayload deviceAttestPayload)
+        {
+            deviceAttestChallenge.Payload = deviceAttestPayload.Payload;
+        }
+
+        if (challenge is DnsPersistChallenge dnsPersistChallenge && challengePayload is Payloads.DnsPersist01ChallengePayload dnsPersistPayload)
+        {
+            dnsPersistChallenge.AncestorDomain = dnsPersistPayload.AncestorDomain;
+        }
+    }
+
+    private static void ValidateChallengePayload(Challenge challenge, Payloads.ChallengePayload? challengePayload)
+    {
+        if (challenge.Status == ChallengeStatus.Pending)
+        {
+            return;
+        }
+
+        if (challengePayload is Payloads.DnsPersist01ChallengePayload dnsPersistPayload and { AncestorDomain: not null } && challenge is DnsPersistChallenge dnsPersistChallenge)
+        {
+            // If the clients tries to change the ancestorDomain, we'll throw an malformed request error, since the ancestorDomain is immutable once the challenge has been created.
+            if (dnsPersistChallenge.AncestorDomain != dnsPersistPayload.AncestorDomain)
+            {
+                throw new MalformedRequestException("The ancestorDomain cannot be changed once the challenge has been created.");
+            }
+        }
     }
 }

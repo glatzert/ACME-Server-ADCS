@@ -12,3 +12,8 @@ public class DnsPersist01ChallengePayload : ChallengePayload
     [JsonPropertyName("ancestorDomain")]
     public string? AncestorDomain { get; init; }
 }
+
+public class DeviceAttest01ChallengePayload : ChallengePayload
+{
+    public required string? Payload { get; init; }
+}

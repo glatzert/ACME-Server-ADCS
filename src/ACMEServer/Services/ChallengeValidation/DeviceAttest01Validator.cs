@@ -27,6 +27,7 @@ public sealed class DeviceAttest01ChallengeValidator(
     private readonly IProfileProvider _profileProvider = profileProvider;
     private readonly ILogger<DeviceAttest01ChallengeValidator> _logger = logger;
 
+    // TODO: move this to challenge payloadds
     private class ChallengePayload
     {
         [JsonPropertyName("attObj")]
