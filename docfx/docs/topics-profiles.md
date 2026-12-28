@@ -35,6 +35,7 @@ Challenges not listed as allowed will not be available during order validation.
 - ip, e.g. 10.94.95.96
   - **http-01**
   - **tls-alpn-01**
+  - dns-persist-01
 - permanent-identifier
   - **device-attest-01**
 
