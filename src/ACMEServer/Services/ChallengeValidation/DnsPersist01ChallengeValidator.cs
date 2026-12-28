@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -31,22 +32,32 @@ public class DnsPersist01ChallengeValidator(
     private readonly ILogger<DnsPersist01ChallengeValidator> _logger = logger;
 
     public const string AuthorizationDomainNameLabel = "_validation-persist";
+    public const string IPAuthorizationDomainNameLabel = "_ip-validation-persist";
     public const string WildcardPolicy = "wildcard";
 
     public override string ChallengeType => ChallengeTypes.DnsPersist01;
 
-    public override IEnumerable<string> SupportedIdentiferTypes => [IdentifierTypes.DNS];
+    public override IEnumerable<string> SupportedIdentiferTypes => [IdentifierTypes.DNS, IdentifierTypes.IP];
 
 
     protected override async Task<ChallengeValidationResult> ValidateChallengeInternalAsync(Challenge challenge, Account account, CancellationToken cancellationToken)
     {
-        // TODO: Implement IP validation as described in the draft (https://datatracker.ietf.org/doc/draft-ietf-acme-dns-persist/03/)
         if (challenge is not DnsPersistChallenge dnsPersistChallenge)
         {
             _logger.LogError("Challenge is not of type DnsPersistChallenge.");
             throw new InvalidOperationException("Challenge is not of type DnsPersistChallenge.");
         }
 
+        return challenge.Authorization.Identifier.Type switch {
+            IdentifierTypes.DNS => await ValidateDNSIdentifierChallenge(challenge, account, dnsPersistChallenge, cancellationToken),
+            IdentifierTypes.IP => await ValidateIPIdentifierChallenge(challenge, account, dnsPersistChallenge, cancellationToken),
+
+            _ => throw new NotSupportedException($"Identifier type '{challenge.Authorization.Identifier.Type}' is not supported.")
+        };
+    }
+
+    private async Task<ChallengeValidationResult> ValidateDNSIdentifierChallenge(Challenge challenge, Account account, DnsPersistChallenge dnsPersistChallenge, CancellationToken cancellationToken)
+    {
         // If an ancestorDomain is set, we need to check that the identifier is a subdomain of the ancestorDomain
         if (dnsPersistChallenge.AncestorDomain is not null && !challenge.Authorization.Identifier.Value.EndsWith($".{dnsPersistChallenge.AncestorDomain}", StringComparison.Ordinal))
         {
@@ -62,7 +73,7 @@ public class DnsPersist01ChallengeValidator(
         var needsWildcardPolicy = challenge.Authorization.IsWildcard || dnsPersistChallenge.AncestorDomain is not null;
 
 
-        var dnsPersistRecords = await QueryAuthorizationDomain(dnsIdentifierValue, cancellationToken);
+        var dnsPersistRecords = await QueryAuthorizationDomain($"{AuthorizationDomainNameLabel}.{dnsIdentifierValue}", cancellationToken);
         if (dnsPersistRecords.Count > 0)
         {
             _logger.DnsPersist01ChallengeCandidates(string.Join("; ", dnsPersistRecords));
@@ -70,9 +81,40 @@ public class DnsPersist01ChallengeValidator(
 
         var accountUris = GetHashedAccountUris(account, dnsIdentifierValue);
 
+        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, needsWildcardPolicy, accountUris);
+    }
+
+    private async Task<ChallengeValidationResult> ValidateIPIdentifierChallenge(Challenge challenge, Account account, DnsPersistChallenge dnsPersistChallenge, CancellationToken cancellationToken)
+    {
+        // We cannot allow ancestor domains for IP identifiers
+        if (dnsPersistChallenge.AncestorDomain is not null)
+        {
+            _logger.DnsPersist01ChallengeAncestorDomainNotAllowed(challenge.Authorization.Identifier.Value);
+            return ChallengeValidationResult.Invalid(
+                AcmeErrors.MalformedRequest($"The identifier '{challenge.Authorization.Identifier.Value}' is not a subdomain of the ancestorDomain '{dnsPersistChallenge.AncestorDomain}'.")
+            );
+        }
+
+        var ipAddress = IPAddress.Parse(challenge.Authorization.Identifier.Value);
+        var arpaName = ipAddress.GetArpaName();
+
+        var dnsPersistRecords = await QueryAuthorizationDomain($"{IPAuthorizationDomainNameLabel}.{arpaName}", cancellationToken);
+        var accountUris = GetHashedAccountUris(account, arpaName);
+
+        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, false, accountUris);
+    }
+
+
+    private ChallengeValidationResult ValidateDnsPersistRecords(List<DnsPersist01Record> dnsPersistRecords, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] accountUris)
+    {
+        if (dnsPersistRecords.Count > 0)
+        {
+            _logger.DnsPersist01ChallengeCandidates(string.Join("; ", dnsPersistRecords));
+        }
+
         foreach (var record in dnsPersistRecords)
         {
-            if (ValidateDnsPersistRecord(record, dnsPersistChallenge, needsWildcardPolicy, accountUris))
+            if (ValidateDnsPersistRecord(record, challenge, needsWildcardPolicy, accountUris))
             {
                 _logger.DnsPersist01ChallengeCandidateValidated(record.ToString());
                 return ChallengeValidationResult.Valid();
@@ -145,10 +187,8 @@ public class DnsPersist01ChallengeValidator(
     }
 
 
-    private async Task<List<DnsPersist01Record>> QueryAuthorizationDomain(string domainName, CancellationToken cancellationToken)
+    private async Task<List<DnsPersist01Record>> QueryAuthorizationDomain(string authorizationDomainName, CancellationToken cancellationToken)
     {
-        var authorizationDomainName = $"{AuthorizationDomainNameLabel}.{domainName}";
-
         var queryResults = new List<(string DomainName, string TxtContent)>();
         
         _logger.AttemptingToLoadDnsPersist01ChallengeResponse(authorizationDomainName);

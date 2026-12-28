@@ -34,7 +34,6 @@ public class DefaultAuthorizationFactory(
         var expiryDate = _timeProvider.GetUtcNow().Add(profileConfiguration.AuthorizationValidityPeriod);
         foreach (var identifier in order.Identifiers)
         {
-            // TODO: Make allowed challenge types configurable per profile
             var authorization = new Authorization(order, identifier, expiryDate);
             List<string> allowedChallengeTypes = authorization.Identifier.Type switch
             {

@@ -373,6 +373,12 @@ public static partial class LogMessages
         Level = LogLevel.Warning,
         Message = "Ancestor domain mismatch for '{Identifier}' and '{AncestorDomain}'")]
     public static partial void DnsPersist01ChallengeAncestorDomainMismatch(this ILogger logger, string identifier, string ancestorDomain);
+    
+    [LoggerMessage(
+        EventId = 1211,
+        Level = LogLevel.Warning,
+        Message = "Ancestor domain not allowed for '{Identifier}'")]
+    public static partial void DnsPersist01ChallengeAncestorDomainNotAllowed(this ILogger logger, string identifier);
 
     [LoggerMessage(
         EventId = 1239,
