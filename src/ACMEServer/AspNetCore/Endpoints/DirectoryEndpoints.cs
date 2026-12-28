@@ -48,7 +48,7 @@ public static class DirectoryEndpoints
             Meta = new HttpModel.DirectoryMetadata
             {
                 // TODO: For some reason, this can contain duplicates, in another occasion this was a problem with loading from config and default arrays
-                CAAIdentities = [.. options.Value.CAAIdentities.Distinct()], // TODO: For some reason, this can contain duplicates
+                CAAIdentities = [.. options.Value.CAAIdentities.Distinct()],
                 ExternalAccountRequired = options.Value.ExternalAccountBinding?.Required == true,
                 TermsOfService = options.Value.TOS.Url,
                 Website = options.Value.WebsiteUrl,

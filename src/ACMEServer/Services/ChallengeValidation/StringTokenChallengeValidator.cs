@@ -1,6 +1,7 @@
 
 using Microsoft.Extensions.Logging;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.Configuration;
 
 namespace Th11s.ACMEServer.Services.ChallengeValidation;

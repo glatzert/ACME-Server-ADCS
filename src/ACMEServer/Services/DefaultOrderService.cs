@@ -1,8 +1,11 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Text.Json;
+
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Th11s.ACMEServer.Configuration;
 using Th11s.ACMEServer.Model;
 using Th11s.ACMEServer.Model.CAA;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.Exceptions;
 using Th11s.ACMEServer.Model.Extensions;
 using Th11s.ACMEServer.Model.JWS;
@@ -165,13 +168,26 @@ public class DefaultOrderService(
         var authZ = order.GetAuthorization(authId);
         var challenge = authZ?.GetChallenge(challengeId);
 
+        var challengePayload = GetChallengePayload(challenge, acmeRequest);
+
         if (authZ == null || challenge == null)
             throw new NotFoundException();
 
-        // If the challenge exists AND is not pending, we return it,
-        // since some clients are not RFC complaint and poll on the challenge
+        // Some clients 'poll' on the challenge endpoint, so we'll return the current objects if it's not pending.
         if (challenge.Status != ChallengeStatus.Pending)
+        {
+            if (challenge is DnsPersistChallenge dnsPersistChallenge)
+            {
+                // If the clients tries to change the ancestorDomain, we'll throw an malformed request error, since the ancestorDomain is immutable once the challenge has been created.
+                if dnsPersistChallenge.AncestorDomain != acmeRequest.Payload?.AncestorDomain)
+                {
+                    _logger.DnsPersistChallengeAncestorDomainMismatch(challengeId, orderId);
+                    throw new MalformedRequestException("The ancestorDomain cannot be changed once the challenge has been created.");
+                }
+            }
+
             return challenge;
+        }
 
 
         if (order.Status != OrderStatus.Pending)
@@ -216,6 +232,7 @@ public class DefaultOrderService(
 
         return challenge;
     }
+
 
     public async Task<Order> ProcessCsr(AccountId accountId, OrderId orderId, Payloads.FinalizeOrder payload, CancellationToken cancellationToken)
     {
@@ -302,5 +319,16 @@ public class DefaultOrderService(
         }
 
         return certificate;
+    }
+
+
+    private Payloads.ChallengePayload? GetChallengePayload(Challenge? challenge, AcmeJwsToken acmeRequest)
+    {
+        if (challenge is DnsPersistChallenge dnsPersistChallenge)
+        {
+            return JsonSerializer.Deserialize<Payloads.DnsPersist01ChallengePayload>(acmeRequest.Payload ?? string.Empty);
+        }
+
+        return null;
     }
 }

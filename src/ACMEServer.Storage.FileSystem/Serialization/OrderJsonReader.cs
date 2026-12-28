@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.Primitives;
 using static ACMEServer.Storage.FileSystem.FileSystemConstants;
 

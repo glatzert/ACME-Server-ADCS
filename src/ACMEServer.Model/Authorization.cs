@@ -1,4 +1,5 @@
-﻿using Th11s.ACMEServer.Model.Exceptions;
+﻿using Th11s.ACMEServer.Model.Challenges;
+using Th11s.ACMEServer.Model.Exceptions;
 using Th11s.ACMEServer.Model.Extensions;
 using Th11s.ACMEServer.Model.Primitives;
 

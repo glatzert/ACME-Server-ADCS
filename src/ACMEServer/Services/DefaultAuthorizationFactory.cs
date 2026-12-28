@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Th11s.ACMEServer.Configuration;
 using Th11s.ACMEServer.Extensions;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 
 namespace Th11s.ACMEServer.Services;
 
