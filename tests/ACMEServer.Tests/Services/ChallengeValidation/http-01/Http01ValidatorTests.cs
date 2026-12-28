@@ -3,6 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Net.Http;
 using System.Security.Cryptography;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.JWS;
 using Th11s.ACMEServer.Model.Primitives;
 using Th11s.ACMEServer.Services;

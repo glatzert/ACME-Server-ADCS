@@ -1,12 +1,17 @@
-﻿using DnsClient;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+
+using DnsClient;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
+
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 
 namespace Th11s.ACMEServer.Services.ChallengeValidation;
 
@@ -27,11 +32,12 @@ public class DnsPersist01ChallengeValidator(
     private readonly ILogger<DnsPersist01ChallengeValidator> _logger = logger;
 
     public const string AuthorizationDomainNameLabel = "_validation-persist";
+    public const string IPAuthorizationDomainNameLabel = "_ip-validation-persist";
     public const string WildcardPolicy = "wildcard";
 
     public override string ChallengeType => ChallengeTypes.DnsPersist01;
 
-    public override IEnumerable<string> SupportedIdentiferTypes => [IdentifierTypes.DNS];
+    public override IEnumerable<string> SupportedIdentiferTypes => [IdentifierTypes.DNS, IdentifierTypes.IP];
 
 
     protected override async Task<ChallengeValidationResult> ValidateChallengeInternalAsync(Challenge challenge, Account account, CancellationToken cancellationToken)
@@ -42,70 +48,75 @@ public class DnsPersist01ChallengeValidator(
             throw new InvalidOperationException("Challenge is not of type DnsPersistChallenge.");
         }
 
-        var utcNow = _timeProvider.GetUtcNow();
-        var dnsIdentifierValue = challenge.Authorization.Identifier.Value;
+        return challenge.Authorization.Identifier.Type switch {
+            IdentifierTypes.DNS => await ValidateDNSIdentifierChallenge(challenge, account, dnsPersistChallenge, cancellationToken),
+            IdentifierTypes.IP => await ValidateIPIdentifierChallenge(challenge, account, dnsPersistChallenge, cancellationToken),
 
-        // If we have a wildcard identifier, we only need to check the exact domain name, otherwise we need to check the domain and all parent domains
-        var dnsNameCandidates = challenge.Authorization.IsWildcard
-            ? new Queue<string>([dnsIdentifierValue])
-            : GetDomainNameQueue(dnsIdentifierValue);
+            _ => throw new NotSupportedException($"Identifier type '{challenge.Authorization.Identifier.Type}' is not supported.")
+        };
+    }
 
-        while(dnsNameCandidates.TryDequeue(out var dnsNameCandidate))
+    private async Task<ChallengeValidationResult> ValidateDNSIdentifierChallenge(Challenge challenge, Account account, DnsPersistChallenge dnsPersistChallenge, CancellationToken cancellationToken)
+    {
+        // If an ancestorDomain is set, we need to check that the identifier is a subdomain of the ancestorDomain
+        if (dnsPersistChallenge.AncestorDomain is not null && !challenge.Authorization.Identifier.Value.EndsWith($".{dnsPersistChallenge.AncestorDomain}", StringComparison.Ordinal))
         {
-            var dnsPersistRecords = await QueryAuthorizationDomain(dnsNameCandidate, cancellationToken);
+            _logger.DnsPersist01ChallengeAncestorDomainMismatch(challenge.Authorization.Identifier.Value, dnsPersistChallenge.AncestorDomain);
+            return ChallengeValidationResult.Invalid(
+                AcmeErrors.MalformedRequest($"The identifier '{challenge.Authorization.Identifier.Value}' is not a subdomain of the ancestorDomain '{dnsPersistChallenge.AncestorDomain}'.")
+            );
+        }
 
-            if (!dnsPersistRecords.Any())
-            {
-                _logger.DnsPersist01ChallengeNoCandidatesFound(dnsNameCandidate);
-                continue;
-            }
+        var dnsIdentifierValue = dnsPersistChallenge.AncestorDomain
+            ?? challenge.Authorization.Identifier.Value;
 
+        var needsWildcardPolicy = challenge.Authorization.IsWildcard || dnsPersistChallenge.AncestorDomain is not null;
+
+
+        var dnsPersistRecords = await QueryAuthorizationDomain($"{AuthorizationDomainNameLabel}.{dnsIdentifierValue}", cancellationToken);
+        var expectedAccountDigests = GetAccountDigests(account, dnsIdentifierValue);
+
+        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, needsWildcardPolicy, expectedAccountDigests);
+    }
+
+    private async Task<ChallengeValidationResult> ValidateIPIdentifierChallenge(Challenge challenge, Account account, DnsPersistChallenge dnsPersistChallenge, CancellationToken cancellationToken)
+    {
+        // We cannot allow ancestor domains for IP identifiers
+        if (dnsPersistChallenge.AncestorDomain is not null)
+        {
+            _logger.DnsPersist01ChallengeAncestorDomainNotAllowed(challenge.Authorization.Identifier.Value);
+            return ChallengeValidationResult.Invalid(
+                AcmeErrors.MalformedRequest($"The identifier '{challenge.Authorization.Identifier.Value}' is not a subdomain of the ancestorDomain '{dnsPersistChallenge.AncestorDomain}'.")
+            );
+        }
+
+        var ipAddress = IPAddress.Parse(challenge.Authorization.Identifier.Value);
+        var arpaName = ipAddress.GetArpaName();
+
+        var dnsPersistRecords = await QueryAuthorizationDomain($"{IPAuthorizationDomainNameLabel}.{arpaName}", cancellationToken);
+        var expectedAccountDigests = GetAccountDigests(account, arpaName);
+
+        return ValidateDnsPersistRecords(dnsPersistRecords, dnsPersistChallenge, false, expectedAccountDigests);
+    }
+
+
+    private ChallengeValidationResult ValidateDnsPersistRecords(List<DnsPersist01Record> dnsPersistRecords, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] expectedAccountDigests)
+    {
+        if (dnsPersistRecords.Count > 0)
+        {
             _logger.DnsPersist01ChallengeCandidates(string.Join("; ", dnsPersistRecords));
-            foreach (var record in dnsPersistRecords)
+        }
+
+        foreach (var record in dnsPersistRecords)
+        {
+            if (ValidateDnsPersistRecord(record, challenge, needsWildcardPolicy, expectedAccountDigests))
             {
-                // The record was expired
-                if (record.ValidUntil.HasValue && record.ValidUntil.Value < utcNow)
-                {
-                    _logger.DnsPersist01ChallengeCandidateRemoved(record.ToString(), "persistUntil expiry");
-                    continue;
-                }
-
-                // The record was not for this server
-                if (!dnsPersistChallenge.IssuerDomainNames.Contains(record.Issuer, StringComparer.OrdinalIgnoreCase))
-                {
-                    _logger.DnsPersist01ChallengeCandidateRemoved(record.ToString(), "issuer mismatch");
-                    continue;
-                }
-
-                // If the identifier is a wildcard, the TXT needs to have a wildcard policy
-                if (challenge.Authorization.IsWildcard && !record.HasPolicy(WildcardPolicy))
-                {
-                    _logger.DnsPersist01ChallengeCandidateRemoved(record.ToString(), "wildcard policy missing");
-                    continue;
-                }
-
-                // If the identifier does not match the TXT records origin, a wildcard policy is needed
-                if (!record.DomainName.Equals($"{AuthorizationDomainNameLabel}.{dnsIdentifierValue}"))
-                {
-                    if (!record.HasPolicy(WildcardPolicy))
-                    {
-                        _logger.DnsPersist01ChallengeCandidateRemoved(record.ToString(), "parent wildcard policy missing");
-                        continue;
-                    }
-                }
-
-
-                // The account uri did not match the requirements, e.g. a hash 
-                var accountUris = GetHashedAccountUris(account, dnsIdentifierValue);
-                if (!accountUris.Contains(record.AccountUri))
-                {
-                    _logger.DnsPersist01ChallengeCandidateRemoved(record.ToString(), "accountUri mismatch");
-                    continue;
-                }
-
-
-                // If we got here, we hava a match!
+                _logger.DnsPersist01ChallengeCandidateValidated(record.ToString());
                 return ChallengeValidationResult.Valid();
+            }
+            else
+            {
+                continue;
             }
         }
 
@@ -114,15 +125,50 @@ public class DnsPersist01ChallengeValidator(
         );
     }
 
-    private string[] GetHashedAccountUris(Account account, string dnsIdentifierValue)
+    private bool ValidateDnsPersistRecord(DnsPersist01Record candidate, DnsPersistChallenge challenge, bool needsWildcardPolicy, string[] expectedAccountDigests)
+    {
+        // The record was expired
+        if (candidate.ValidUntil.HasValue && candidate.ValidUntil.Value < _timeProvider.GetUtcNow())
+        {
+            _logger.DnsPersist01ChallengeCandidateRemoved(candidate.ToString(), "persistUntil expiry");
+            return false;
+        }
+
+        // The record was not for this server
+        if (!challenge.IssuerDomainNames.Contains(candidate.Issuer, StringComparer.Ordinal))
+        {
+            _logger.DnsPersist01ChallengeCandidateRemoved(candidate.ToString(), "issuer mismatch");
+            return false;
+        }
+
+        // If the identifier is a wildcard, the TXT record needs to have a wildcard policy
+        if (needsWildcardPolicy && !candidate.HasPolicy(WildcardPolicy))
+        {
+            _logger.DnsPersist01ChallengeCandidateRemoved(candidate.ToString(), "wildcard policy missing");
+            return false;
+        }
+
+
+        // The account digest did not match the requirements, e.g. a hash 
+        if (!expectedAccountDigests.Contains(candidate.AccountDigest))
+        {
+            _logger.DnsPersist01ChallengeCandidateRemoved(candidate.ToString(), "accountDigest mismatch");
+            return false;
+        }
+
+
+        return true;
+    }
+
+    private string[] GetAccountDigests(Account account, string dnsIdentifierValue)
     {
         return [
-            GetAccountUriHash(account, dnsIdentifierValue),
-            GetAccountUriHash(account, "*")
+            GetAccountDigest(account, dnsIdentifierValue),
+            GetAccountDigest(account, "*")
         ];
     }
 
-    private string GetAccountUriHash(Account account, string domainName)
+    private string GetAccountDigest(Account account, string domainName)
     {
         // https://datatracker.ietf.org/doc/html/draft-ietf-acme-dns-persist-02#section-4.1
         byte[] data = [
@@ -132,28 +178,12 @@ public class DnsPersist01ChallengeValidator(
             .. Encoding.ASCII.GetBytes(_linkGenerator.GetAccount(account.AccountId))
         ];
 
-        return Base64UrlEncoder.Encode(SHA256.HashData(data));
+        return $"sha-256/{Base64UrlEncoder.Encode(SHA256.HashData(data))}";
     }
 
 
-    private Queue<string> GetDomainNameQueue(string domainName)
+    private async Task<List<DnsPersist01Record>> QueryAuthorizationDomain(string authorizationDomainName, CancellationToken cancellationToken)
     {
-        var result = new Queue<string>();
-
-        while(domainName.Contains('.'))
-        {
-            result.Enqueue(domainName);
-            domainName = domainName.Split(".", 2).Last();
-        }
-
-        return result;
-    }
-
-
-    private async Task<List<DnsPersist01Record>> QueryAuthorizationDomain(string domainName, CancellationToken cancellationToken)
-    {
-        var authorizationDomainName = $"{AuthorizationDomainNameLabel}.{domainName}";
-
         var queryResults = new List<(string DomainName, string TxtContent)>();
         
         _logger.AttemptingToLoadDnsPersist01ChallengeResponse(authorizationDomainName);
@@ -189,7 +219,7 @@ public class DnsPersist01ChallengeValidator(
 
     internal bool TryParseRecord(string domainName, string record, [NotNullWhen(true)] out DnsPersist01Record? result)
     {
-        const string AccountParameter = "accountUri";
+        const string AccountParameter = "accountDigest";
         const string PolicyParameter = "policy";
         const string PersistUntilParameter = "persistUntil";
 
@@ -211,7 +241,7 @@ public class DnsPersist01ChallengeValidator(
 
         if (parameters[AccountParameter].Count() != 1)
         {
-            _logger.DnsPersist01ChallengeResponseParseFailedAccountUri(record);
+            _logger.DnsPersist01ChallengeResponseParseFailedAccountDigest(record);
             return false;
         }
 
@@ -221,7 +251,7 @@ public class DnsPersist01ChallengeValidator(
             return false;
         }
 
-        var accountUri = parameters[AccountParameter].First();
+        var accountDigest = parameters[AccountParameter].First();
         var persistUntilUnixEpochString = parameters[PersistUntilParameter].FirstOrDefault();
         var policies = parameters[PolicyParameter].ToArray();
 
@@ -242,7 +272,7 @@ public class DnsPersist01ChallengeValidator(
         {
             DomainName = domainName.TrimEnd('.'),
             Issuer = issuer,
-            AccountUri = accountUri,
+            AccountDigest = accountDigest,
             Policies = policies,
             ValidUntil = persistUntil
         };
@@ -250,7 +280,7 @@ public class DnsPersist01ChallengeValidator(
         _logger.DnsPersist01ChallengeResponseParsed(
             record, 
             result.Issuer, 
-            result.AccountUri, 
+            result.AccountDigest, 
             result.ValidUntil?.ToString("O"), 
             string.Join(", ", result.Policies));
 
@@ -262,7 +292,7 @@ internal class DnsPersist01Record
 {
     public required string DomainName { get; set; }
     public required string Issuer { get; set; }
-    public required string AccountUri { get; set; }
+    public required string AccountDigest { get; set; }
     public string[] Policies { get; set; } = [];
 
     public DateTimeOffset? ValidUntil { get; set; }
@@ -277,8 +307,8 @@ internal class DnsPersist01Record
         builder.Append(DomainName)
             .Append("[TXT]: ")
             .Append(Issuer)
-            .Append("; accountUri=")
-            .Append(AccountUri);
+            .Append("; accountdigest=")
+            .Append(AccountDigest);
 
         if (ValidUntil.HasValue)
         {

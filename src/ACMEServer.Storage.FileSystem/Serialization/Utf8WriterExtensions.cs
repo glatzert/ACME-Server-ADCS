@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.JWS;
 using static ACMEServer.Storage.FileSystem.FileSystemConstants;
 
@@ -190,6 +191,7 @@ internal static class Utf8WriterExtensions
                             writer.WriteStringValue(domainName);
                         }
                     );
+                    writer.WriteStringOrNull(nameof(DnsPersistChallenge.AncestorDomain), dnsPersistChallenge.AncestorDomain);
                 }
             }
             writer.WriteEndObject();

@@ -1,4 +1,5 @@
 ﻿using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Services;
 
 namespace Th11s.ACMEServer.Tests.Utils.Fakes;

@@ -1,12 +1,6 @@
 <Project>
+	<Import Project="..\Directory.Build.props" />
+	
 	<PropertyGroup>
-		<TargetFrameworks>net10.0-windows</TargetFrameworks>
-		
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
-		
-		<LangVersion>Latest</LangVersion>
-
-		<NetPackageVersion>10.0.15</NetPackageVersion>
 	</PropertyGroup>
 </Project>

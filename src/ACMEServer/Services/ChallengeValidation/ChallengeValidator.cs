@@ -4,6 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
 using System.Text;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 
 namespace Th11s.ACMEServer.Services.ChallengeValidation;
 

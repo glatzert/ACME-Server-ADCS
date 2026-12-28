@@ -11,14 +11,14 @@ namespace Th11s.ACMEServer.HttpModel;
 [JsonDerivedType(typeof(DnsPersistChallenge))]
 public class Challenge
 {
-    public static Challenge FromModel(Model.Challenge model, string challengeUrl)
+    public static Challenge FromModel(Model.Challenges.Challenge model, string challengeUrl)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(challengeUrl);
 
         return model switch
         {
-            Model.TokenChallenge tokenChallenge => new TokenChallenge()
+            Model.Challenges.TokenChallenge tokenChallenge => new TokenChallenge()
                 {
                     Type = tokenChallenge.Type,
                     Token = tokenChallenge.Token,
@@ -30,7 +30,7 @@ public class Challenge
                     Error = tokenChallenge.Error != null ? new AcmeError(tokenChallenge.Error) : null,
                 },
 
-            Model.DnsPersistChallenge dnsPersistChallenge => new DnsPersistChallenge()
+            Model.Challenges.DnsPersistChallenge dnsPersistChallenge => new DnsPersistChallenge()
                 {
                     Type = dnsPersistChallenge.Type,
                     Status = EnumMappings.GetEnumString(dnsPersistChallenge.Status),

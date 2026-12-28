@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.JWS;
 using Th11s.ACMEServer.Services;
 using Th11s.ACMEServer.Services.ChallengeValidation;

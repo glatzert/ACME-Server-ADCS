@@ -49,12 +49,6 @@ namespace Th11s.ACMEServer.Services
         public string ProfileMetadata(ProfileName profileName) => GetUrlByName(EndpointNames.ProfileMetadata, new { profile = profileName.Value });
         
 
-        public string AccountHash()
-        {
-            var (host, pathBase, scheme) = GetBaseUrl();
-            return new Uri($"{scheme}://{host}{pathBase}/{_serverOptions.Value.DnsPersistPreProvisioning?.AccountHashPrefix ?? "account-hash"}").ToString();
-        }
-
         private (HostString host, PathString PathBase, string scheme) GetBaseUrl()
         {
             var request = _httpContextAccessor.HttpContext?.Request;

@@ -1,8 +1,11 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Text.Json;
+
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Th11s.ACMEServer.Configuration;
 using Th11s.ACMEServer.Model;
 using Th11s.ACMEServer.Model.CAA;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.Exceptions;
 using Th11s.ACMEServer.Model.Extensions;
 using Th11s.ACMEServer.Model.JWS;
@@ -168,10 +171,14 @@ public class DefaultOrderService(
         if (authZ == null || challenge == null)
             throw new NotFoundException();
 
-        // If the challenge exists AND is not pending, we return it,
-        // since some clients are not RFC complaint and poll on the challenge
+        var challengePayload = GetChallengePayload(challenge, acmeRequest);
+        ValidateChallengePayload(challenge, challengePayload);
+
+        // Some clients 'poll' on the challenge endpoint, so we'll return the current objects if it's not pending.
         if (challenge.Status != ChallengeStatus.Pending)
+        {
             return challenge;
+        }
 
 
         if (order.Status != OrderStatus.Pending)
@@ -189,11 +196,7 @@ public class DefaultOrderService(
         challenge.SetStatus(ChallengeStatus.Processing);
         authZ.SelectChallenge(challenge);
 
-        // Some challenges like device-attest-01 have a payload, that we'll store
-        if (challenge is DeviceAttestChallenge deviceAttestChallenge)
-        {
-            deviceAttestChallenge.Payload = acmeRequest.Payload;
-        }
+        HandlePayload(challenge, challengePayload);
 
         _logger.ProcessingChallenge(challengeId, orderId);
         await _orderStore.SaveOrderAsync(order, cancellationToken);
@@ -216,6 +219,7 @@ public class DefaultOrderService(
 
         return challenge;
     }
+
 
     public async Task<Order> ProcessCsr(AccountId accountId, OrderId orderId, Payloads.FinalizeOrder payload, CancellationToken cancellationToken)
     {
@@ -302,5 +306,62 @@ public class DefaultOrderService(
         }
 
         return certificate;
+    }
+
+
+    private static Payloads.ChallengePayload? GetChallengePayload(Challenge? challenge, AcmeJwsToken acmeRequest)
+    {
+        if (challenge is DnsPersistChallenge dnsPersistChallenge)
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<Payloads.DnsPersist01ChallengePayload>(acmeRequest.Payload ?? string.Empty);
+            }
+            catch
+            {
+                throw AcmeErrors.MalformedRequest("Invalid payload for dns-persist-01 challenge").AsException();
+            }
+        }
+
+        if (challenge is DeviceAttestChallenge deviceAttestChallenge)
+        {
+            return new Payloads.DeviceAttest01ChallengePayload()
+            {
+                Payload = acmeRequest.Payload
+            };
+        }
+
+        return null;
+    }
+
+    private static void HandlePayload(Challenge challenge, Payloads.ChallengePayload? challengePayload)
+    {
+        // Some challenges like device-attest-01 have a payload, that we'll store
+        if (challenge is DeviceAttestChallenge deviceAttestChallenge && challengePayload is Payloads.DeviceAttest01ChallengePayload deviceAttestPayload)
+        {
+            deviceAttestChallenge.Payload = deviceAttestPayload.Payload;
+        }
+
+        if (challenge is DnsPersistChallenge dnsPersistChallenge && challengePayload is Payloads.DnsPersist01ChallengePayload dnsPersistPayload)
+        {
+            dnsPersistChallenge.AncestorDomain = dnsPersistPayload.AncestorDomain;
+        }
+    }
+
+    private static void ValidateChallengePayload(Challenge challenge, Payloads.ChallengePayload? challengePayload)
+    {
+        if (challenge.Status == ChallengeStatus.Pending)
+        {
+            return;
+        }
+
+        if (challengePayload is Payloads.DnsPersist01ChallengePayload dnsPersistPayload and { AncestorDomain: not null } && challenge is DnsPersistChallenge dnsPersistChallenge)
+        {
+            // If the clients tries to change the ancestorDomain, we'll throw an malformed request error, since the ancestorDomain is immutable once the challenge has been created.
+            if (dnsPersistChallenge.AncestorDomain != dnsPersistPayload.AncestorDomain)
+            {
+                throw new MalformedRequestException("The ancestorDomain cannot be changed once the challenge has been created.");
+            }
+        }
     }
 }

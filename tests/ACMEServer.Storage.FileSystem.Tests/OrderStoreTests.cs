@@ -2,6 +2,7 @@ using ACMEServer.Storage.FileSystem.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.Primitives;
 
 namespace ACMEServer.Storage.FileSystem.Tests;

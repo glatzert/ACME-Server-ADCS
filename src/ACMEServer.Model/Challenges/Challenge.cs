@@ -1,7 +1,7 @@
 ﻿using Th11s.ACMEServer.Model.Exceptions;
 using Th11s.ACMEServer.Model.Primitives;
 
-namespace Th11s.ACMEServer.Model;
+namespace Th11s.ACMEServer.Model.Challenges;
 
 public abstract class Challenge
 {
@@ -70,27 +70,4 @@ public abstract class Challenge
         Validated = validated;
         Error = error;
     }
-}
-
-public class DnsPersistChallenge : Challenge
-{
-    public DnsPersistChallenge(Authorization authorization, IEnumerable<string> issuerDomainNames)
-        : base(authorization, ChallengeTypes.DnsPersist01)
-    {
-        IssuerDomainNames = [..issuerDomainNames];
-    }
-
-    public DnsPersistChallenge(
-        ChallengeId challengeId,
-        ChallengeStatus status,
-        string type,
-        string[] issuerDomainNames,
-        DateTimeOffset? validated,
-        AcmeError? error
-    ) : base(challengeId, status, type, validated, error)
-    {
-        IssuerDomainNames = issuerDomainNames;
-    }
-
-    public string[] IssuerDomainNames { get; }
 }

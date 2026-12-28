@@ -13,8 +13,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="System.DirectoryServices" Version="$(NetPackageVersion)" />
-		<PackageReference Include="System.CommandLine" Version="2.0.15" />
+		<PackageReference Include="System.DirectoryServices" Version="$(MSExtensionsVersion)" />
+		<PackageReference Include="System.CommandLine" Version="3.0.1" />
 	</ItemGroup>
 
 </Project>

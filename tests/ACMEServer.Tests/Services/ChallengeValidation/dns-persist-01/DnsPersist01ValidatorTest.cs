@@ -1,9 +1,11 @@
-﻿using Microsoft.AspNetCore.Routing;
+﻿using System.Security.Cryptography;
+using System.Text;
+
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
-using System.Security.Cryptography;
-using System.Text;
+
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.JWS;
 using Th11s.ACMEServer.Model.Primitives;
 using Th11s.ACMEServer.Services;
@@ -29,13 +31,10 @@ public class DnsPersist01ValidatorTest
 
     [Theory,
         MemberData(nameof(DnsTxtRecordContentsData))]
-    public async Task DnsPersist01_generally_works_with_DNS_identifiers(Dictionary<string, string[]> txtContents, bool shouldBeValid)
+    public async Task DnsPersist01_generally_works_with_DNS_identifiers(Identifier identifier, string txtRecordName, string[] txtRecordContents, bool shouldBeValid)
     {
         var lookupClient = new FakeLookupClient();
-        foreach (var (name, content) in txtContents)
-        {
-            lookupClient.TxtRecords.Add(name, content);
-        }
+        lookupClient.TxtRecords.Add(txtRecordName, txtRecordContents);
 
         var sut = new DnsPersist01ChallengeValidator(
             lookupClient,
@@ -45,7 +44,6 @@ public class DnsPersist01ValidatorTest
 
         
 
-        var identifier = new Identifier(IdentifierTypes.DNS, "example.th11s.de");
         var order = new Order(_accountId, [identifier]);
         var authz = new Authorization(
             order, identifier,
@@ -67,121 +65,133 @@ public class DnsPersist01ValidatorTest
             Assert.Equal(ChallengeResult.Invalid, result.Result);
     }
 
-    // Data: TXT record contents mapped by record name, expected validity
-    // TXT record should look like: <acme-caa-identity>;accountUri=<account-uri>;persistUntil=<unix-epoch-seconds>;policy=<policy1>...
-    public static TheoryData<Dictionary<string, string[]>, bool> DnsTxtRecordContentsData()
+    // Data: <identifier>, <TXT record name>, <TXT record contents>, <expected validity>
+    // TXT record contents mapped by record name, expected validity
+    // TXT record should look like: <acme-caa-identity>;accountDigest=<account-digest>;persistUntil=<unix-epoch-seconds>;policy=<policy1>...
+    public static TheoryData<Identifier, string, string[], bool> DnsTxtRecordContentsData()
         => new()
         {
+            //  The default case - all values are valid and match the identifier
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["example.th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
+                ],
+                true
+            },
+
+            // using * as the domain_name for the account digest
+            {
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest(domainName: "*")};persistUntil=4105421562;policy=some-policy",
+                ],
                 true
             },
 
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["example.th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
-                        $"invalid.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy"
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
+                    $"invalid.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy"
+                ],
                 true
             },
 
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=wildcard",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"invalid.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy"
+                ],
+                false
+            },
+
+            // Using a wildcard domain name for the TXT record is valid, as long as the record name matches the identifier
+            {
+                new Identifier("dns", "*.th11s.de"),
+                "th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest(domainName: "th11s.de")};persistUntil=4105421562;policy=wildcard",
+                ],
                 true
             },
 
             // wrong DNS record name
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["invalid.th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "invalid.th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
+                ],
                 false
             },
 
             // invalid authority identity
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["example.th11s.de"] =
-                    [
-                        $"invalid.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"invalid.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=4105421562;policy=some-policy",
+                ],
                 false
             },
 
-            // invalid account uri
+            // invalid account digest
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["example.th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()}/invalid;persistUntil=4105421562;policy=some-policy",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest()}/invalid;persistUntil=4105421562;policy=some-policy",
+                ],
                 false
             },
 
             // expired record
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["example.th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=0;policy=some-policy",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest()};persistUntil=0;policy=some-policy",
+                ],
                 false
             },
 
             // missing wildcard policy
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["th11s.de"] =
-                    [
-                        $"acme.th11s.de;accountUri={CalculateAccountUri()};persistUntil=4105421562;policy=some-policy",
-                    ]
-                },
+                new Identifier("dns", "*.th11s.de"),
+                "th11s.de",
+                [
+                    $"acme.th11s.de;accountDigest={CalculateAccountDigest(domainName: "th11s.de")};persistUntil=4105421562;policy=some-policy",
+                ],
                 false
             },
 
             // fancy casing and whitespace
             {
-                new Dictionary<string, string[]>()
-                {
-                    ["example.th11s.de"] =
-                    [
-                        $"  AcMe.Th11s.De  ;  aCcOuNtUrI = {CalculateAccountUri()}  ;  persist = 4105421562  ;  policy = some-policy  ",
-                    ]
-                },
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"  acme.th11s.de  ;  aCcOuNtDigEST = {CalculateAccountDigest()}  ;  persistUNTIL = 4105421562  ;  policy = some-policy  ",
+                ],
                 true
+            },
+            {
+                new Identifier("dns", "example.th11s.de"),
+                "example.th11s.de",
+                [
+                    $"  aCmE.TH11s.De  ;  aCcOuNtDigEST = {CalculateAccountDigest()}  ;  persistUNTIL = 4105421562  ;  policy = some-policy  ",
+                ],
+                false
             },
         };
 
-    private static string CalculateAccountUri()
+    private static string CalculateAccountDigest(string? domainName = null)
     {
-        var domainName = "example.th11s.de";
+        domainName ??= "example.th11s.de";
 
         // https://datatracker.ietf.org/doc/html/draft-ietf-acme-dns-persist-02#section-4.1
         byte[] data = [
@@ -191,6 +201,6 @@ public class DnsPersist01ValidatorTest
             .. Encoding.ASCII.GetBytes(new FakeLinkGenerator().GetAccount(_account.AccountId))
         ];
 
-        return Base64UrlEncoder.Encode(SHA256.HashData(data));
+        return $"sha-256/{Base64UrlEncoder.Encode(SHA256.HashData(data))}";
     }
 }

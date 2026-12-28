@@ -9,9 +9,4 @@
     <ProjectReference Include="..\..\src\ACMEServer.Storage.FileSystem\ACMEServer.Storage.FileSystem.csproj" />
     <ProjectReference Include="..\ACMEServer.Tests.Utils\ACMEServer.Tests.Utils.csproj" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="Xunit" />
-  </ItemGroup>
-
 </Project>

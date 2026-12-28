@@ -7,6 +7,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json.Serialization;
 using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.Configuration;
 using Th11s.ACMEServer.Model.Extensions;
 
@@ -26,6 +27,7 @@ public sealed class DeviceAttest01ChallengeValidator(
     private readonly IProfileProvider _profileProvider = profileProvider;
     private readonly ILogger<DeviceAttest01ChallengeValidator> _logger = logger;
 
+    // TODO: move this to challenge payloadds
     private class ChallengePayload
     {
         [JsonPropertyName("attObj")]

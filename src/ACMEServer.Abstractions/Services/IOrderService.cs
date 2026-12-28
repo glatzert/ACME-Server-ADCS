@@ -1,4 +1,5 @@
 ﻿using Th11s.ACMEServer.Model;
+using Th11s.ACMEServer.Model.Challenges;
 using Th11s.ACMEServer.Model.JWS;
 using Th11s.ACMEServer.Model.Primitives;
 using Payloads = Th11s.ACMEServer.HttpModel.Payloads;
